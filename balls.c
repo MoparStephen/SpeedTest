@@ -4,8 +4,8 @@
 //
 // Changes from the sample:
 //   - 8 different sprites (ball i uses sprite i % 8) instead of one
-//   - the background is the picture with a black surround (tools/mkbg.py), the colour
-//     test card (tools/mktestcard.py) or plain black; B cycles them
+//   - the background is a full-screen picture (tools/mkbg.py), the colour test card
+//     (tools/mktestcard.py) or plain black; B cycles them
 //   - memory experiments (the N501 copies the card much more slowly than the picture):
 //     B also offers copies of each image in a system RAM buffer (D-pad Left / Right
 //     slides it in 32 KB steps over 512 KB) and in main-bus SDRAM; C-Left / C-Right

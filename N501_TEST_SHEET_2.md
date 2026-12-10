@@ -18,19 +18,19 @@ The Nuance column is from Nuance (Aries 2, threads), so you can see what to expe
 
 | Row | N501 | Nuance |
 |---|---|---|
-| REG LOOP |  | 10,810,000 |
-| DATA 1K |  | 6,760,000 |
-| DATA 2K |  | 6,760,000 |
-| DATA 4K |  | 6,760,000 |
-| DATA 8K |  | 6,760,000 |
-| DATA 64K |  | 6,760,000 |
-| CODE NEAR |  | 8,590,000 |
-| CODE FAR |  | 8,590,000 |
-| DMA LOW |  | 621,000 |
-| DMA HIGH |  | 621,000 |
-| DMA SDRAM |  | 621,000 |
+| REG LOOP | 9,576,000 | 10,810,000 |
+| DATA 1K | 5,232,500 | 6,760,000 |
+| DATA 2K | 5,064,704 | 6,760,000 |
+| DATA 4K | 907,264 | 6,760,000 |
+| DATA 8K | 847,872 | 6,760,000 |
+| DATA 64K | 845,824 | 6,760,000 |
+| CODE NEAR | 4,465,664 | 8,590,000 |
+| CODE FAR | 670,720 | 8,590,000 |
+| DMA LOW | 345,780 | 621,000 |
+| DMA HIGH | 345,960 | 621,000 |
+| DMA SDRAM | 446,760 | 621,000 |
 
-Addresses on the cyan line at the bottom: LOW ________ HIGH ________
+Addresses on the cyan line at the bottom: LOW __80033660______ HIGH __80087C60______
 
 ## 2. VMBalls: each background's limit
 
@@ -44,18 +44,18 @@ For each background:
 
 | Background | SRC (panel) | FPS / LOW at 1 ball | Highest count at 60 |
 |---|---|---|---|
-| PICTURE (now high) |  |  |  |
-| TEST CARD (now low) |  |  |  |
-| BLACK | -------- |  |  |
-| PICTURE SYS |  |  |  |
-| CARD SYS |  |  |  |
-| PICTURE SDRAM |  |  |  |
-| CARD SDRAM |  |  |  |
+| PICTURE (now high) | 80087C60 | 60 / 60 | 9 |
+| TEST CARD (now low) | 80033660 | 60 / 60 | 9 |
+| BLACK | -------- | 60 / 60 | 63 |
+| PICTURE SYS | 80130000 | 60 / 60 | 9 |
+| CARD SYS | 80130000 | 60 / 60 | 9 |
+| PICTURE SDRAM | 400A9000 | 60 / 60 | 18 |
+| CARD SDRAM | 400FD800 | 60 / 60 | 18 |
 
 How to read it:
-- **The card is fast now and the picture slow:** the address is the cause.
-- **The card is still slow everywhere:** it's something about the card image itself. That would be very surprising.
-- **The SDRAM rows are much faster:** big images belong in main-bus RAM.
+- **NO The card is fast now and the picture slow:** the address is the cause.
+- **NO The card is still slow everywhere:** it's something about the card image itself. That would be very surprising.
+- **YES The SDRAM rows are much faster:** big images belong in main-bus RAM.
 
 ## 3. VMBalls: sliding the system RAM copy
 
@@ -65,15 +65,15 @@ Select **CARD SYS** with B. Set the ball count to the "highest count at 60" you 
 
 | SRC | FPS / LOW | | SRC | FPS / LOW |
 |---|---|---|---|---|
-| 80130000 |  | | 80170000 |  |
-| 80138000 |  | | 80178000 |  |
-| 80140000 |  | | 80180000 |  |
-| 80148000 |  | | 80188000 |  |
-| 80150000 |  | | 80190000 |  |
-| 80158000 |  | | 80198000 |  |
-| 80160000 |  | | 801A0000 |  |
-| 80168000 |  | | 801A8000 |  |
-| | | | 801B0000 |  |
+| 80130000 | 60 / 60 | | 80170000 | 60 / 60 |
+| 80138000 | 60 / 60 | | 80178000 | 60 / 60 |
+| 80140000 | 60 / 60 | | 80180000 | 60 / 60 |
+| 80148000 | 60 / 60 | | 80188000 | 60 / 60 |
+| 80150000 | 60 / 60 | | 80190000 | 60 / 60 |
+| 80158000 | 60 / 60 | | 80198000 | 60 / 60 |
+| 80160000 | 60 / 60 | | 801A0000 | 60 / 60 |
+| 80168000 | 60 / 60 | | 801A8000 | 60 / 60 |
+| | | | 801B0000 | 60 / 60 |
 
 ## 4. VMBalls: code placement (your Breakout question)
 
@@ -83,16 +83,16 @@ Select **PICTURE SDRAM** with B, or PICTURE if that turned out faster in section
 
 | Copy | Address | FPS / LOW | Highest count at 60 (optional) |
 |---|---|---|---|
-| 0 | 80014800 |  |  |
-| 1 | 80014A00 |  |  |
-| 2 | 80014C00 |  |  |
-| 3 | 80014E00 |  |  |
-| 4 | 80015000 |  |  |
-| 5 | 80015200 |  |  |
-| 6 | 80015400 |  |  |
-| 7 | 80015600 |  |  |
+| 0 | 80014800 | 60 / 50 | 18 |
+| 1 | 80014A00 | 60 / 50 | 18 |
+| 2 | 80014C00 | 60 / 50 | 18 |
+| 3 | 80014E00 | 60 / 50 | 18 |
+| 4 | 80015000 | 60 / 50 | 18 |
+| 5 | 80015200 | 60 / 50 | 18 |
+| 6 | 80015400 | 60 / 50 | 18 |
+| 7 | 80015600 | 30 / 30 | 0 |
 
-The copies are the same code, 512 bytes apart. Together they cover every position in a 4 KB cache. If their speeds differ, code placement alone changes the frame rate. That would explain what you saw with Breakout.
+The copies are the same code, 512 bytes apart. Together they cover every position in a 4 KB cache. If their speeds differ, code placement alone changes the frame rate. **That would explain what you saw with Breakout 25 years ago.**
 
 ## 5. Notes
 

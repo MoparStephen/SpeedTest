@@ -67,7 +67,9 @@ Held buttons repeat after 1/3 s.
 - **Origin:** the SDK sample VMBalls3 ("Aries3 Test"), with the `_CompatibilityMode(1)` call removed. The menu's Aries 3 switch replaces it.
 - **Sprites:** 8 of them, each 16×16, made by `tools/mksprites.py`. Ball *i* uses sprite *i* % 8.
 - **Drawing:** each sprite line is read into local memory, then each run of drawn pixels is written with one DMA. The background picture is copied 32 pixels at a time.
-- **The pink background:** this was the art itself, not a colour bug. The original `vmlogo.raw` is the picture on a magenta-to-white gradient (RGB 255,g,255) with a soft drop shadow. `tools/mkbg.py` turns the gradient and shadow black and keeps the picture and the caption. The result is `bg_picture.raw`.
+- **The picture** (remade 2026-12-10): `tools/mkbg.py` makes `bg_picture.raw` from `art/BGNEON.bmp`, the 800×600 source: `python tools/mkbg.py art/BGNEON.bmp bg_picture.raw art/bg_preview.png`. The picture fills the screen with its colours unchanged, and the caption is drawn at the final size.
+  - **The old art:** `art/vmlogo_orig.raw` (2001) was the cause of the wrong colours, not `rgb2ycrcb`, which is within 2 levels of BT.601. Its colours were far too strong, its blacks were grey, the picture used only about 227×203 pixels, and the caption was already garbled. It also had a pink surround, which the first `mkbg.py` made black.
+  - **Speed readings still compare:** the image has the same size, address and copy routine as before.
 - **Memory experiments** (added 2026-12-09 for the second CD-RW run):
   - **Image order:** sprite.s now puts the card first. The card is at $80033660, almost all below $80080000, and the picture at $80087C60, above it.
   - **SYS backgrounds:** copy the image with DMA into `sys_area`, a static buffer in system RAM. The buffer starts 2 KB aligned at $80130000, and D-pad Left/Right slides the copy over 512 KB.

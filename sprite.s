@@ -17,4 +17,4 @@ _bg_card:
 
 	.align.v
 _bg_picture:
-	.binclude "bg_picture.ycrcb"	; 360x240, picture with a black surround
+	.binclude "bg_picture.ycrcb"	; 360x240 picture with a caption
