@@ -1,0 +1,69 @@
+N501 Performance (terrible compared to emulator!)
+Starfield:
+	No Rotation, Speed 72:
+		Up to 3550 stars = steady 60fps Average drawn 400
+		Steady state 30fps begins at 4800 stars Average drawn 530
+		Steady state 20fps begins at 10750 stars Average drawn 1230
+	Rotation, Speed 72:
+		Up to 2500 stars = steady 60fps
+		Steady state 30fps begins at 3250 stars
+		Steady state 30fps begins at 7550 stars
+VMBalls:
+	Black - 77 holds a steady 60fps, 78 hits an occasional low of 58, 79 hits an occasional low of 55, 100 holds it at a steady 30, 194 starts to dip into 3 frames and hits an occasional low of 27 .
+	Picture - 11 holds a steady 60fps, 12 hits an occasional low of 55, 31 holds it at a steady 30, 126 starts to dip into 3 frames and hits an occasional low of 27 .
+	Test Card - 1 ball and we are stuck at 30fps, 27 holds a steady 30fps, 28 starts to dip into 3 frames and hits an occasional low of 27.
+4-mpe Quadrants:
+Yellow Only:
+4*4 = 272 passes, 54.8 to 55.7MB/sec
+8*8 = 540 passes, 109.5 to 110.3MB/sec
+64*1 = 603 passes, 12.2 to 123.4MB/sec
+16*16 = 553 passes, 112.4 to 113.6MB/sec
+
+Red & Yellow
+Red ASM:
+4*4 = 363 passes, 74.5MB/sec
+8*8 = 340 passes, 69.4MB/sec
+64*1 = 376 passes,77.0MB/sec
+16*16 = 350 passes, 71.2MB/sec
+Yellow:
+4*4 = 260 passes, 53.2MB/sec
+8*8 = 267 passes, 54.6MB/sec
+64*1 = 296 passes,60.6MB/sec
+16*16 = 270 passes, 55.2MB/sec
+
+Red C:
+4*4 = 296 passes, 60.6MB/sec
+8*8 =  passes, MB/sec
+64*1 =  passes,MB/sec
+16*16 =  passes, MB/sec
+Yellow:
+4*4 = 268 passes, 54.8MB/sec
+8*8 =  passes, MB/sec
+64*1 =  passes,MB/sec
+16*16 =  passes, MB/sec
+
+With 3 or 4 MPEs, max throughput maxed out at 139.2 (4*4), 124.1 (8*8), 137.4 (64*1), 126.7 (16*16)
+4 using 4*4 spread, passes were 177,177,177,149 ASM, and 171,179,179,149 C
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

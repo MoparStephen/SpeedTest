@@ -1,0 +1,9 @@
+*.o
+*.cof
+NUON.CD
+speedtest_log.txt
+*.raw.dump
+/out/
+*.ycrcb
+*.pad
+fssort.ini
