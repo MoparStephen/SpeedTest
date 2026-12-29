@@ -116,7 +116,7 @@ Held buttons repeat after 1/3 s.
   - CODE NEAR and FAR 8.59 M/s each.
   - Every DMA row 621 K/s (79.5 MB/s).
   - So Nuance has no cache effect and no difference between buses.
-- **On the N501:** the figures come from the second test sheet, `N501_TEST_SHEET_2.md`.
+- **On the N501:** see "Test sheet 2" under Results.
 
 ## Results
 
@@ -238,6 +238,67 @@ The card shows FLD 2 all the time with 1 ball. So **copying the card alone takes
 - The picture (`_bg_picture`) spans $8002F9A0–$80083FA0, almost all below $80080000 (512 KB into system-bus RAM).
 - The card (`_bg_card`) spans $80083FA0–$800D85A0, all above it.
 - Both start 32 bytes into a 128-byte boundary, so the alignment is the same.
+
+### Test sheet 2: memory and cache (Stephen, 2026-12-10)
+
+The filled-in form is `N501_TEST_SHEET_2.md`. Cycles below are at 54 MHz (N501) or packets (Nuance, which counts one cycle per packet).
+
+#### CPU and cache, per job
+
+| Row | N501 per second | N501 cycles | Nuance cycles | N501 / Nuance time |
+|---|---|---|---|---|
+| REG LOOP (per iteration) | 9,576,000 | 5.6 | 5.0 | 1.13 |
+| DATA 1K / 2K (per read) | 5.2 / 5.1 M | 10.3 / 10.7 | 8.0 | 1.3 |
+| DATA 4K / 8K / 64K | 0.91 / 0.85 / 0.85 M | 60 / 64 / 64 | 8.0 | 7.5–8 |
+| CODE NEAR (per call) | 4,465,664 | 12.1 | 6.3 | 1.9 |
+| CODE FAR | 670,720 | 80.5 | 6.3 | 12.8 |
+| DMA LOW / HIGH (32-long `_DMALinear`) | 345,800 | 156 | 87 | 1.8 |
+| DMA SDRAM | 446,760 | 121 | 87 | 1.4 |
+
+What it shows:
+- **Plain instructions are nearly right in Nuance:** about 13% more cycles on the N501, from pipeline stalls Nuance doesn't model.
+- **A data-cache miss costs about 53 cycles (1 µs).** From 4 KB up every read misses; 1 and 2 KB fit.
+- **An instruction-cache miss costs about 65 cycles.** CODE FAR misses on every call.
+- **A BIOS DMA from system RAM takes 1.8× Nuance's fixed charge (40 + 1 per long); one from SDRAM 1.4×.** Nuance's BIOS DMA calls are not in its bus-time model at all.
+- **Nuance models none of the caches,** so C code on MPE3 runs 2–3× too fast wherever it misses: the starfield and VMBalls.
+
+#### VMBalls
+- **Address doesn't matter within system RAM.** Card and picture swapped places and both hold 9 balls. Sliding the SYS copy over 512 KB changed nothing.
+- **SDRAM backgrounds hold twice the balls** (18 against 9). That matches the DMA rows: system RAM is the slow bus.
+- **The old card slowness is gone in this build.** The card (now low) and the picture (now high) are equal. Since the address is ruled out, the most likely cause was code placement, as with copy 7 below: this build moved the code (cpu.c and drawcopy.c were added). The picture also dropped from 11 to 9 balls.
+- **Code placement is confirmed.** Copies 0–6 of the copy routine hold 18 balls. Copy 7 ($80015600) drops to 30 fps even at 1 ball: it shares instruction-cache lines with something else hot (probably a BIOS routine it calls, or the sprite loop), and they keep evicting each other. That's the effect Stephen saw in Breakout.
+
+#### Why Nuance differs, and what can be fixed
+
+The fixes below were committed to all-local on 2026-12-11. They aren't in upstream Nuance.
+
+| Cause | Effect | Fixable? |
+|---|---|---|
+| Threads mode: every BIOS call stops all the other MPE threads | `_MPEWait` loops (WarpTest 4.5× slow); C `_DMABiLinear` calls freeze the asm MPEs (quad test, asm slow with threads) | **Fixed** 2026-12-10: `MPEReadRegister`, `_DMALinear` and `_DMABiLinear` no longer stop the world. WarpTest within 10% |
+| `_VidSync(0)` never waited | 44–50 fps where the N501 locks to 30 | **Fixed** 2026-12-09 |
+| No caches modelled for MPE3 | C code 2–3× too fast; no code-placement effects | **Instruction cache: done** 2026-12-10 (CODE FAR 676K/s, N501 671K). **Data cache: only for measuring** (`NUANCE_CACHE=3` interprets MPE3's code, too slow for games). Doing it properly needs hooks in the JIT's emitted loads and stores |
+| BIOS is high-level: its code takes no cache lines | Conflicts like copy 7 can't happen | **Done for the two DMA calls** 2026-12-10: `_DMALinear` and `_DMABiLinear` now take the cache lines they use on the N501, and copy 7 drops to 30 fps as it does there. Exact matches with a real disc's BIOS layout aren't guaranteed |
+| BIOS DMA calls charge a fixed guess and skip the bus model | No bus ceiling for C code; system RAM vs SDRAM equal | **Fixed** 2026-12-10: fitted bus costs and a fair-share model of the bus ceiling |
+| One cycle per packet, no stalls | 3–18% fast everywhere (WarpTest, REG LOOP) | **Roughly.** Load-use and multiply latencies could be added; it's a small gain |
+
+#### With the timing model (all-local test build, 2026-12-10, A2 threads)
+
+`run_n501.sh a2threads`, all 7 tests OK. Where each test loses 60 fps:
+
+| Test | N501 | nuance-all | Timing model |
+|---|---|---|---|
+| Starfield, turning | 2500–3250 stars | about 7300 | 3550–4800 (49 fps at 4800) |
+| Starfield, not turning | 3550–4800 | about 9000 | 4800–7550 (53 fps at 7550) |
+| VMBalls, picture | 12–31 balls | about 100 | 28–31 (30 fps from 77) |
+| VMBalls, black | 79–100 | about 150 | 100–126 |
+| 4 MPEs asm, 4×4 | 177 / 177 / 177 / 149 | 17 / 53 / 53 / 292 | 171 / 171 / 171 / 135 |
+| 4 MPEs C, 4×4 | 171 / 179 / 179 / 149 | 195 / 54 / 21 / 198 | 141 / 184 / 184 / 141 |
+
+- **The quad test now matches,** both the per-MPE shares and the bus ceiling.
+- **The starfield and VMBalls are 1.3–1.5× fast,** against 2–3× before. What's left is mostly the data cache (not timed in the default mode) and pipeline stalls.
+- **Copy 7's collapse didn't happen in this build,** because Nuance's BIOS took no cache lines.
+
+**Later the same day** the BIOS DMA calls were given their cache lines, and the instruction cache was set up as on the N501 (64-byte blocks). Copy 7 then dropped to 30 fps from 1 ball, as on the N501. In Stephen's test of that build, SpeedTest and WarpTest ran within a few percent of the N501, still slightly fast. The table above wasn't rerun.
 
 ### N501 against Nuance
 
@@ -367,19 +428,47 @@ What these older runs showed:
 - **Equal counts** for MPE0/1/2 in single-thread mode (2939 / 2939 / 2939) come from the round-robin scheduler, not from the hardware.
 - **Scripted runs ignore the pad**, because Nuance reads the PC's controller even on the hidden desktop. The A2-threads column is from the clean re-run.
 
+## Clearing the screen: what the readings mean (2026-12-29)
+
+The SDK samples clear the screen with 8×8 direct DMA fills, and so does `clear_screen()` in common.c. The quad test uses the same fills, so its one-MPE N501 readings (603 passes/s at 64×1, and so on, 204,800 bytes a pass) scale to a full 360×240, 32-bit clear (345,600 bytes). These times are calculated, not measured:
+
+| Block | Passes/s | MB/s | Full clear | Bytes per DMA |
+|---|---|---|---|---|
+| 8×8 | 540 | 110.6 | 3.12 ms | 256 |
+| 16×16 | 553 | 113.3 | 3.05 ms | 1024 (over the limit) |
+| 64×1 | 603 | 123.5 | 2.80 ms | 256 |
+
+- **Limit:** the BIOS manual (4.2) allows at most 256 bytes per `_DMABiLinear`. Longer transfers can hurt interrupt latency and I/O. A single DMA for the whole screen works, but locks out audio and everyone else on the bus.
+- **Cost of a block:** an 8×8 call takes about 125 cycles at 54 MHz, and its data 64 cycles at the 216 MB/s peak. The rest is the BIOS call, arbitration, the command fetch and waiting for the DMA to end.
+- **64×1 strips** are the best shape within the limit. 360 pixels take five 64s and a 40 per line, so 1440 calls against 1350; the gain comes from the shape, not from fewer calls. The 40-wide strips weren't measured, so the real clear may be slightly slower than the table.
+- **More MPEs** don't clear much faster, because the bus tops out at about 125–139 MB/s. Clearing on another MPE does free MPE3 for about 3 ms a frame.
+- **At 16 bits per pixel** an 8×8 block is only 128 bytes, so 16×8 fits the limit and halves the calls (not measured).
+- **Not tried yet:** a 64×1 `clear_screen()` hasn't been built or timed on the N501. SpeedTest keeps 8×8, so that its results stay comparable.
+
+```c
+for (y = 0; y < high; y++)
+    for (x = 0; x < wide; x += w)
+    {
+        w = wide - x;
+        if (w > 64)
+            w = 64;             // 64 pixels * 4 bytes = the 256 byte limit
+        _DMABiLinear(flags | DMA_DIRECT_BIT, base, (w << 16) | x, (1 << 16) | y, (void *)color);
+    }
+```
+
 ## Open questions
 
-These are for the Nuance timing work on all-local. The code changes come later.
+The causes found so far, and whether each can be fixed, are in the table "Why Nuance differs, and what can be fixed" under Test sheet 2.
+
+These were for the Nuance timing work on all-local. The timing model of 2026-12-10 has since dealt with the overall speed, the bus ceiling and `mdmactl` polling; the notes below describe Nuance before it.
 - **`_VidSync(0)`:** fixed in a test build, 2026-12-09.
-  - **The change:** all-local `src/video.cpp` `VidSync()`, not yet committed (a copy is in `VLM2\nuance-patch\all-local\vidsync0-wait.diff`). It now waits one field when no vblank has happened since the last config call. Nuance already recorded that field, in `LAST_VIDEO_CONFIG_FIELD_COUNTER_ADDRESS`.
-  - **Where:** installed in `VLM2\nuance-vidsync-test`. nuance-all is unchanged.
+  - **The change:** all-local `src/video.cpp` `VidSync()`, committed 2026-12-11. It now waits one field when no vblank has happened since the last config call. Nuance already recorded that field, in `LAST_VIDEO_CONFIG_FIELD_COUNTER_ADDRESS`.
   - **Results:** with `run_n501.sh` (A2 single and threads), Nuance now locks to steady rates like the N501. It gives 30 fps at 10750 stars, at 126 balls on the picture and card, and at 194 on black. Before, it gave 44–50.
   - **VLM-2:** unchanged with audio out on (the shim polls `_VidSync(0)`). In 45 s, the frames shown, the audio pushes and the frame dumps were the same as nuance-all.
-  - **Still to do:** Breakout also calls `_VidSync(0)`, so its pacing in Nuance changes to match hardware. Retail games still need playing.
+  - **Games:** Breakout also calls `_VidSync(0)`, so its pacing in Nuance changes to match hardware. Stephen played the retail games through on 2026-12-11 with no slowdown.
 - **Overall MPE speed:** the starfield and VMBalls run 2–3× too fast in every setup. One possible cause is that cache misses or main-bus reads and writes cost too little. To find out which, the next step is to time a pure-CPU loop (no DMA) on the N501.
 - **The DMA bus ceiling:** about 125–139 MB/s shared on the N501. Nuance has none.
 - **Assembly kernel polling `mdmactl`:** far too fast single-threaded, and too slow with threads at the small block sizes.
-- **The test card is slower than the picture on the N501:** the experiment build and `N501_TEST_SHEET_2.md` test this.
-  - **The test:** the images swap places, copies of each sit at the same addresses (SYS, slid over 512 KB), and copies sit in SDRAM.
+- **The test card is slower than the picture on the N501:** answered by test sheet 2. Not the address; most likely code placement (see "Test sheet 2").
 - **Code placement (Stephen's Breakout observation):** on the N501, reordering C code and recompiling sometimes cost a lot of frame rate. The 4 KB instruction cache would explain it. A hot loop and the BIOS routines it calls (BIOS RAM code is at $80760000+) can map to the same cache lines and keep evicting each other. VMBalls' 8 code copies and the CPU test's CODE NEAR/FAR rows test this.
 - **VMBalls 70 vs 155:** answered for SpeedTest. On the N501 the picture background holds 60 fps with only 11 balls, and black holds it with 77. Both nuance-all (70+) and the old nuance-aries2 (155) were too fast. The stock VMBalls3 sample itself hasn't been timed on the N501.
